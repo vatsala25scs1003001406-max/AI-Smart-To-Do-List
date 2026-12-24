@@ -138,3 +138,23 @@ IILM University, Greater Noida
 ## 📜 License
 
 This project is open-source and available for educational and learning purposes.
+
+## 📸 Application Screenshots
+
+### 1. Home Page
+![Home Page](screenshots/home.png)
+
+### 2. My Tasks
+![My Tasks](screenshots/my_tasks.png)
+
+### 3. Analytics Dashboard
+![Analytics Dashboard](screenshots/analytics.png)
+
+### 4. Graph 1
+![Graph 1](screenshots/graph_1.png)
+
+### 5. Graph 2
+![Graph 2](screenshots/graph_2.png)
+
+### 6. Graph 3
+![Graph 3](screenshots/graph_3.png)
