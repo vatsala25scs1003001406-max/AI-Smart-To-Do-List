@@ -53,10 +53,97 @@ section[data-testid="stSidebar"] {
 </style>
 """, unsafe_allow_html=True)
 
+# USER AUTHENTICATION
+
+supabase = database.connect_db()
+
+if "user_id" not in st.session_state:
+    st.session_state["user_id"] = None
+
+if "access_token" in st.session_state:
+    try:
+        user_response = supabase.auth.get_user()
+        st.session_state["user_id"] = user_response.user.id
+    except Exception:
+        st.session_state.clear()
+        st.rerun()
+
+if st.session_state["user_id"] is None:
+
+    st.title("📝 AI Smart To-Do List")
+    st.subheader("Welcome! Please log in or create an account.")
+
+    auth_choice = st.radio(
+        "Choose an option",
+        ["Login", "Sign Up"],
+        horizontal=True
+    )
+
+    email = st.text_input("Email")
+    password = st.text_input("Password", type="password")
+
+    if auth_choice == "Sign Up":
+
+        if st.button("Create Account"):
+            try:
+                response = supabase.auth.sign_up({
+                    "email": email,
+                    "password": password,
+                    "options": {
+                    "email_redirect_to": "http://localhost:8501"
+                 }
+            })
+
+                if response.session:
+                    st.session_state["access_token"] = response.session.access_token
+                    st.session_state["refresh_token"] = response.session.refresh_token
+                    st.session_state["user_id"] = response.user.id
+                    st.success("Account created successfully!")
+                    st.rerun()
+                else:
+                    st.success("Account created! Please verify your email, then log in.")
+
+            except Exception as e:
+                st.error(f"Sign-up failed: {e}")
+
+    else:
+
+        if st.button("Login"):
+            try:
+                response = supabase.auth.sign_in_with_password({
+                    "email": email,
+                    "password": password
+                })
+
+                st.session_state["access_token"] = response.session.access_token
+                st.session_state["refresh_token"] = response.session.refresh_token
+                st.session_state["user_id"] = response.user.id
+
+                st.success("Login successful!")
+                st.rerun()
+
+            except Exception as e:
+                st.error(f"Login failed: {e}")
+
+    st.stop()
+
+# LOGOUT
+
+if st.sidebar.button("🚪 Logout"):
+    try:
+        supabase.auth.sign_out()
+    except Exception:
+        pass
+
+    st.session_state.pop("access_token", None)
+    st.session_state.pop("refresh_token", None)
+    st.session_state.pop("user_id", None)
+
+    st.rerun()
 
 # DATABASE
 database.create_table()
-tasks = database.get_tasks()
+tasks = database.get_tasks(st.session_state["user_id"])
 
 df = pd.DataFrame(
     tasks,
@@ -133,7 +220,8 @@ if page == "🏠 Home":
                     new_task.strip(),
                     category,
                     priority,
-                    str(deadline)
+                    str(deadline),
+                     st.session_state["user_id"]
                 )
 
                 st.success("Task added successfully!")
@@ -316,7 +404,7 @@ elif page == "📋 My Tasks":
             ascending=False,
             na_position="last"
         )   
-    
+
     # DISPLAY TASKS
     if filtered_df.empty:
 
@@ -382,7 +470,7 @@ elif page == "📋 My Tasks":
                         key=f"done_{task_id}"
                     ):
 
-                        database.update_task(task_id, 1)
+                        database.update_task(task_id, 1, st.session_state["user_id"])
                         st.rerun()
 
                 else:
@@ -392,7 +480,7 @@ elif page == "📋 My Tasks":
                         key=f"undo_{task_id}"
                     ):
 
-                        database.update_task(task_id, 0)
+                        database.update_task(task_id, 0, st.session_state["user_id"])
                         st.rerun()
 
             with col3:
@@ -402,7 +490,7 @@ elif page == "📋 My Tasks":
                     key=f"delete_{task_id}"
                 ):
 
-                    database.delete_task(task_id)
+                    database.delete_task(task_id, st.session_state["user_id"])
                     st.rerun()
 
             with st.expander(f"✏️ Edit: {task_name}"):
@@ -422,7 +510,8 @@ elif page == "📋 My Tasks":
 
                         database.edit_task(
                             task_id,
-                            updated_name.strip()
+                            updated_name.strip(),
+                            st.session_state["user_id"]
                         )
 
                         st.success("Task updated!")
